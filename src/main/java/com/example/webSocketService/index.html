@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>webSocketWeb</title>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+</head>
+<body>
+<div>
+    <button onclick="connect()">connect</button>
+</div>
+
+<div>
+    <input type="text" placeholder="userId" id="userId" value="rahul">
+    <input type="text" placeholder="sender" id="name">
+    <input type="text" placeholder="receiver" id="receiver">
+    <input type="text" placeholder="message" id="message">
+    <button onclick="submit()">send</button>
+</div>
+<div>
+    <ul id="msg">
+
+    </ul>
+</div>
+
+<div>
+    <ul id="privateChat">
+
+    </ul>
+</div>
+
+</body>
+
+<script>
+    var stompClient=null;
+    function connect(){
+        const socket=new SockJS("http://localhost:8080/ws")
+        stompClient=Stomp.over(socket);
+        stompClient.connect({}, function(){
+            console.log("connect");
+
+             stompClient.subscribe("/topic/ping", function(message){
+                console.log("server: ",message);
+            })
+            stompClient.subscribe("/topic/schedule", function(message){
+                console.log("Peridic Message: ",message);
+            })
+            stompClient.subscribe("/topic/message", function(message){
+                console.log(typeof(message));
+                const msg=JSON.parse(message.body);
+                const li=document.createElement("li");
+                const element=`${msg.name} \n ${msg.message} \n ${msg.timestamp}`;
+                li.innerText=element;
+                document.getElementById("msg").appendChild(li);
+            })
+            const currentUser=document.getElementById("userId").value;
+            stompClient.subscribe("/topic/private/"+currentUser, function(message){
+                const msg=JSON.parse(message.body);
+                console.log("Message: ",msg);
+                const li=document.createElement("li");
+                const value=`sender: ${msg.sender}\n message: ${msg.message}\n reciver: ${msg.reciver}`;
+                li.innerText=value;
+                document.getElementById("privateChat").appendChild(li);
+            })
+
+
+        })
+
+
+    }
+    function submit(){
+        const name=document.getElementById("name").value;
+        const receiver=document.getElementById("receiver").value;
+        const message=document.getElementById("message").value;
+
+        // stompClient.send("/app/chat", {}, JSON.stringify({name, message}));
+        stompClient.send("/app/private-message",{},
+                                            JSON.stringify({
+                                            sender: name,
+                                            reciver:receiver,
+                                            message: message
+                                            }));
+    }
+</script>
+
+</html>
